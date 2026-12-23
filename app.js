@@ -22,6 +22,10 @@ const PICTURE_SIZES = [
 // Distortion 1 is that viewer's own lens profile (see model.js).
 const CARDBOARD = { lensSeparationMm: 64, lensFocalMm: 39, distortion: 1 };
 
+// Phones are turned to switch between settings and the headset view; computers cannot
+// be, so there the settings are a panel over the picture.
+const isPhone = window.matchMedia('(pointer: coarse)').matches;
+
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 const video = $('camera');
@@ -94,7 +98,9 @@ const rot1 = new Float32Array(9);
 
 const state = {
   started: false,
+  layout: '',           // 'menu' (phone upright), 'panel' (computer, settings open) or 'viewer'
   panelOpen: true,
+  sidewaysChecks: 0,
   problem: '',
   toast: '',
   toastUntil: 0,
@@ -276,9 +282,9 @@ function testPattern() {
 
 // Physical size of the drawing area, needed to line the two images up with the lenses.
 function screenMetrics() {
-  const cssWidth = window.innerWidth, cssHeight = window.innerHeight;
-  const phone = window.matchMedia('(pointer: coarse)').matches;
-  if (!phone) {
+  const cssWidth = canvas.clientWidth || window.innerWidth;
+  const cssHeight = canvas.clientHeight || window.innerHeight;
+  if (!isPhone) {
     // On a computer: pretend to be a typical phone.
     return { widthMm: 145, heightMm: (145 * cssHeight) / cssWidth, centreUpMm: 0, measured: false };
   }
@@ -290,7 +296,7 @@ function screenMetrics() {
   // In Safari the address bar takes a strip off the top, so the middle of the page
   // sits a little below the middle of the glass. Lenses line up with the glass.
   const screenShort = Math.min(window.screen.width, window.screen.height);
-  const centreUpPoints = Math.max(0, (screenShort - cssHeight) / 2);
+  const centreUpPoints = state.layout === 'viewer' ? Math.max(0, (screenShort - cssHeight) / 2) : 0;
   return {
     widthMm: cssWidth / pointsPerMm,
     heightMm: cssHeight / pointsPerMm,
@@ -301,8 +307,8 @@ function screenMetrics() {
 
 function resizeCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, 3) * state.renderScale;
-  const w = Math.max(1, Math.round(window.innerWidth * dpr));
-  const h = Math.max(1, Math.round(window.innerHeight * dpr));
+  const w = Math.max(1, Math.round((canvas.clientWidth || window.innerWidth) * dpr));
+  const h = Math.max(1, Math.round((canvas.clientHeight || window.innerHeight) * dpr));
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -323,7 +329,8 @@ function draw() {
     screenWidthMm: metrics.widthMm,
     screenHeightMm: metrics.heightMm,
     centreUpMm: metrics.centreUpMm,
-    split: settings.splitScreen,
+    // The small preview above the phone's settings is always a single image.
+    split: settings.splitScreen && state.layout !== 'menu',
     lensSeparationMm: settings.lensSeparationMm,
     lensFocalMm: settings.lensFocalMm,
     verticalOffsetMm: settings.verticalOffsetMm,
@@ -436,31 +443,46 @@ async function openBestCamera() {
   }
 }
 
-async function nextCamera() {
-  if (!state.cameras.length || !state.track) return;
-  const current = state.track.getSettings().deviceId;
-  const index = state.cameras.findIndex((d) => d.deviceId === current);
-  const next = state.cameras[(index + 1) % state.cameras.length];
-  try {
-    await startCamera(next.deviceId);
-    settings.cameraLabel = state.track.label;
-    saveSettings();
-  } catch (e) {
-    await openBestCamera();
-  }
+// Changing camera takes a moment. Run such changes one at a time, so that quick
+// presses cannot overlap and leave a camera running that nothing is showing.
+let cameraJobs = Promise.resolve();
+
+function queueCamera(job) {
+  cameraJobs = cameraJobs.then(job).catch(() => {});
+  return cameraJobs;
 }
 
-async function nextPictureSize() {
-  if (!state.track) return;
-  settings.pictureSize = (settings.pictureSize + 1) % PICTURE_SIZES.length;
-  saveSettings();
-  const current = state.track.getSettings().deviceId;
-  try {
-    await startCamera(current || null);
-  } catch (e) {
-    settings.pictureSize = 0;
-    await openBestCamera();
-  }
+function nextCamera() {
+  if (!state.started) return start();
+  return queueCamera(async () => {
+    if (!state.cameras.length || !state.track) return;
+    const current = state.track.getSettings().deviceId;
+    const index = state.cameras.findIndex((d) => d.deviceId === current);
+    const next = state.cameras[(index + 1) % state.cameras.length];
+    try {
+      await startCamera(next.deviceId);
+      settings.cameraLabel = state.track.label;
+      saveSettings();
+    } catch (e) {
+      await openBestCamera();
+    }
+  });
+}
+
+function nextPictureSize() {
+  if (!state.started) return start();
+  return queueCamera(async () => {
+    if (!state.track) return;
+    settings.pictureSize = (settings.pictureSize + 1) % PICTURE_SIZES.length;
+    saveSettings();
+    const current = state.track.getSettings().deviceId;
+    try {
+      await startCamera(current || null);
+    } catch (e) {
+      settings.pictureSize = 0;
+      await openBestCamera();
+    }
+  });
 }
 
 // ---------------------------------------------------------------- motion sensors
@@ -532,7 +554,7 @@ async function startMotion() {
 // Head movement for this frame. Returns false when it is the canned demo.
 function readHead(nowMs) {
   // A computer has no motion sensors, so previewing there always uses the demo.
-  const computer = !state.motionSeen && !window.matchMedia('(pointer: coarse)').matches;
+  const computer = !state.motionSeen && !isPhone;
   const demo = settings.demoMotion || computer;
   if (demo !== state.wasDemo) {
     model.reset();      // don't carry demo movement over into real movement, or back
@@ -610,7 +632,7 @@ function countFrames(nowMs) {
   }
 }
 
-// ---------------------------------------------------------------- overlays and panel
+// ---------------------------------------------------------------- layout and overlays
 
 function showToast(text, seconds) {
   state.toast = text;
@@ -630,19 +652,53 @@ function readoutText() {
     + `image offset ${model.yaw.toFixed(1)} / ${model.pitch.toFixed(1)}°   slip ${model.slipDegPerSec.toFixed(0)} °/s   jumps ${model.saccadeCount}`;
 }
 
+// On a phone: upright shows the settings with a small live picture above them, and
+// sideways is the headset view. On a computer the settings panel opens and closes.
+function wantedLayout() {
+  if (isPhone) return window.innerHeight > window.innerWidth ? 'menu' : 'viewer';
+  return state.panelOpen ? 'panel' : 'viewer';
+}
+
+function applyLayout() {
+  const layout = wantedLayout();
+  if (layout === state.layout) return;
+  const previous = state.layout;
+  state.layout = layout;
+  document.body.dataset.layout = layout;
+  panel.hidden = layout === 'viewer';
+
+  if (layout === 'viewer') {
+    state.lastTapMs = -1e9;
+    saveSettings();
+    if (state.started) {
+      showToast(isPhone
+        ? 'Tap: simulation on / off\nTurn the phone upright for settings'
+        : 'Click: simulation on / off\nDouble-click: settings', 5);
+    }
+  } else {
+    if (previous === 'viewer') {
+      // The tap or turn that brought the settings up must not also press a control.
+      panel.style.pointerEvents = 'none';
+      setTimeout(() => { panel.style.pointerEvents = ''; }, 350);
+    }
+    refreshControls();
+  }
+}
+
 let lastOverlayMs = 0;
 
 function updateOverlays(nowMs) {
+  applyLayout();
   if (nowMs - lastOverlayMs < 200) return;
   lastOverlayMs = nowMs;
 
-  $('rotate').hidden = window.innerWidth >= window.innerHeight;
   $('problem').textContent = state.problem;
 
-  // Messages while the panel is closed, repeated in front of each eye.
+  // Messages in the headset view, repeated in front of each eye.
   let text = '';
-  if (!state.panelOpen) {
+  if (state.layout === 'viewer') {
     if (state.problem) text = state.problem;
+    else if (isPhone && !state.started) text = 'Tap to turn on the camera and motion';
     else if (nowMs < state.toastUntil) text = state.toast;
     if (settings.showReadout) text = text ? text + '\n' + readoutText() : readoutText();
   }
@@ -654,23 +710,32 @@ function updateOverlays(nowMs) {
   left.style.left = (settings.splitScreen ? centres[0] : 0.5) * 100 + '%';
   right.style.left = centres[2] * 100 + '%';
 
-  if (state.panelOpen) {
-    const metrics = screenMetrics();
-    $('screenInfo').textContent = metrics.measured
-      ? `Screen taken as ${metrics.widthMm.toFixed(0)} mm wide.` : '';
-    $('cameraInfo').textContent = state.cameraReady
-      ? `${state.track.label || 'Camera'} · ${video.videoWidth}×${video.videoHeight} · ${state.cameraFps.toFixed(0)} fps`
-      : state.started ? 'Camera not running' : 'Camera starts when you press START';
-  }
+  if (state.layout === 'viewer') return;
+
+  $('enableBox').hidden = !isPhone || state.started;
+  $('screenInfo').textContent = isPhone
+    ? `Screen taken as ${((Math.max(window.innerWidth, window.innerHeight) * screenMetrics().widthMm) / canvas.clientWidth).toFixed(0)} mm long.`
+    : '';
+  $('cameraInfo').textContent = state.cameraReady && state.track
+    ? `${state.track.label || 'Camera'} · ${video.videoWidth}×${video.videoHeight} · ${state.cameraFps.toFixed(0)} fps. `
+      + 'If the picture looks zoomed in, press Next camera until it is wide.'
+    : state.started ? 'Camera not running' : 'Camera is off';
+
+  // Phone lying on its side while the page still thinks it is upright: the iPhone's
+  // rotation lock is on, and the headset view can never appear until it is turned off.
+  const sideways = state.layout === 'menu' && state.motionSeen && sensorFrame.upX !== 0;
+  state.sidewaysChecks = sideways ? state.sidewaysChecks + 1 : 0;
+  $('lockHint').hidden = state.sidewaysChecks < 8;
 }
 
-function openPanel() {
-  state.panelOpen = true;
-  panel.hidden = false;
-  // The tap that opened the panel must not also press whatever appears under the finger.
-  panel.style.pointerEvents = 'none';
-  setTimeout(() => { panel.style.pointerEvents = ''; }, 350);
-  refreshControls();
+// Turns on the motion sensors and the camera. Has to follow a tap: Safari only lets a
+// page ask for motion access straight after one.
+async function start() {
+  if (state.started) return;
+  state.started = true;
+  await startMotion();
+  await queueCamera(openBestCamera);
+  keepScreenOn();
 }
 
 // Where the browser allows a page to take over the whole screen, do so. Safari on the
@@ -686,32 +751,29 @@ function goFullScreen() {
   } catch (e) { /* refused: carry on with the bars showing */ }
 }
 
-async function closePanel() {
-  goFullScreen();     // must happen straight after the tap, before anything is awaited
+// The START button on a computer.
+function closePanel() {
+  goFullScreen();     // must happen straight after the click, before anything is awaited
   state.panelOpen = false;
-  panel.hidden = true;
-  state.lastTapMs = -1e9;
-  saveSettings();
-  showToast('Tap: simulation on / off\nDouble-tap: settings', 5);
-
-  if (!state.started) {
-    state.started = true;
-    // Ask for motion first: Safari only allows that question straight after a tap.
-    await startMotion();
-    await openBestCamera();
-    keepScreenOn();
-  }
+  applyLayout();
+  start();
 }
 
-// With the panel closed (phone in the headset): one tap switches the simulation on or
-// off for comparison, a double tap brings the settings back.
+// In the headset view one tap switches the simulation on or off for comparison (the
+// button on a Cardboard viewer counts as a tap). On a computer a double click brings
+// the settings back; on a phone, turning it upright does.
 function onTap() {
-  if (state.panelOpen) return;
+  if (state.layout !== 'viewer') return;
+  if (!state.started) {
+    start();
+    return;
+  }
   const now = performance.now();
-  if (now - state.lastTapMs < DOUBLE_TAP_MS) {
+  if (!isPhone && now - state.lastTapMs < DOUBLE_TAP_MS) {
     settings.effectOn = state.effectBeforeTap;
     state.lastTapMs = -1e9;
-    openPanel();
+    state.panelOpen = true;
+    applyLayout();
     return;
   }
   state.lastTapMs = now;
@@ -836,6 +898,7 @@ function setUpControls() {
     saveSettings();
   });
   $('start').addEventListener('click', closePanel);
+  $('enable').addEventListener('click', start);
   $('nextCamera').addEventListener('click', nextCamera);
   $('nextSize').addEventListener('click', nextPictureSize);
   canvas.addEventListener('click', onTap);
@@ -849,7 +912,7 @@ function setUpControls() {
     lastFrameMs = 0;
     if (!state.started) return;
     keepScreenOn();
-    if (!state.track || state.track.readyState !== 'live') await openBestCamera();
+    if (!state.track || state.track.readyState !== 'live') await queueCamera(openBestCamera);
     else video.play().catch(() => {});
   });
 
@@ -857,6 +920,7 @@ function setUpControls() {
   // cannot be hidden by the page, so say how to get rid of it.
   $('installTip').hidden = navigator.standalone !== false;
 
+  applyLayout();
   refreshControls();
 }
 

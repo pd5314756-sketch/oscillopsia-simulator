@@ -22,7 +22,7 @@
 
   #panel { position: fixed; inset: 0; background: var(--panel); display: flex; flex-direction: column;
     padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); }
-  #panel[hidden], .tab[hidden], #rotate[hidden], .hud[hidden] { display: none; }
+  #panel[hidden], .tab[hidden], .hud[hidden] { display: none; }
   header { display: flex; align-items: center; gap: 8px; flex: none; }
   h1 { font-size: 16px; margin: 0 6px 0 0; white-space: nowrap; }
   .tabs { display: flex; gap: 6px; flex: 1; }
@@ -48,8 +48,27 @@
   .hud { position: fixed; top: 50%; transform: translate(-50%, -50%); width: 36%; padding: 8px 10px;
     background: rgba(0, 0, 0, 0.55); border-radius: 8px; text-align: center; font-size: 12px;
     white-space: pre-line; pointer-events: none; }
-  #rotate { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center;
-    text-align: center; padding: 24px; font-size: 18px; }
+  .tab h2, #ready { display: none; }
+  #enableBox[hidden], #lockHint[hidden] { display: none; }
+  #enable { width: 100%; min-height: 48px; background: var(--accent); color: #141414; border-color: var(--accent); font-weight: 700; }
+  #cameraRow { flex: none; }
+
+  /* A phone held upright: a small live picture on top, the settings as one scrolling
+     list below. Turning the phone sideways switches to the headset view. */
+  body[data-layout="menu"] #view { height: 30vh; }
+  body[data-layout="menu"] #panel { top: 30vh; display: block; overflow-y: auto; touch-action: pan-y;
+    -webkit-overflow-scrolling: touch; background: #0c0e12;
+    padding-top: 10px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  body[data-layout="menu"] .tabs, body[data-layout="menu"] #start { display: none; }
+  body[data-layout="menu"] .tab, body[data-layout="menu"] .tab[hidden] { display: block; overflow: visible; }
+  body[data-layout="menu"] .tab h2 { display: block; font-size: 15px; margin: 18px 0 2px; padding-top: 12px;
+    border-top: 1px solid var(--line); color: var(--accent); }
+  body[data-layout="menu"] .row { flex-wrap: wrap; row-gap: 4px; margin-top: 8px; }
+  body[data-layout="menu"] .row > label, body[data-layout="menu"] .row > .grow { flex: 0 0 100%; }
+  body[data-layout="menu"] .row > button { flex: 1 1 30%; }
+  body[data-layout="menu"] .row > .step { flex: 0 0 44px; }
+  body[data-layout="menu"] #ready { display: block; margin: 18px 0 0; padding: 10px 12px; border-radius: 9px;
+    background: rgba(255, 180, 84, 0.16); border: 1px solid var(--accent); }
 </style>
 </head>
 <body>
@@ -72,7 +91,18 @@
   <p id="problem"></p>
   <p id="installTip" hidden>To hide Safari’s address bar: tap Share (it may be under •••), choose <b>Add to Home Screen</b>, then open <b>Oscillopsia</b> from your Home Screen.</p>
 
+  <div id="enableBox" hidden>
+    <button id="enable">Turn on camera and motion</button>
+    <p class="hint">Your phone will ask you to allow each one. Nothing is recorded or sent anywhere.</p>
+  </div>
+  <div class="row" id="cameraRow">
+    <span class="grow" id="cameraInfo"></span>
+    <button id="nextCamera" style="flex:0 0 auto">Next camera</button>
+    <button id="nextSize" style="flex:0 0 auto">Picture size</button>
+  </div>
+
   <section class="tab" id="tab-sim">
+    <h2>Simulation</h2>
     <div class="row">
       <label>Preset</label>
       <button data-preset="1">Healthy</button>
@@ -99,6 +129,7 @@
   </section>
 
   <section class="tab" id="tab-fit" hidden>
+    <h2>Headset fit</h2>
     <div class="row">
       <button data-toggle="splitScreen" data-on="Two images, for a headset" data-off="One image, no headset"></button>
       <button id="cardboard">Set for Google Cardboard</button>
@@ -115,11 +146,7 @@
   </section>
 
   <section class="tab" id="tab-cam" hidden>
-    <div class="row">
-      <span class="grow" id="cameraInfo">Camera starts when you press START</span>
-      <button id="nextCamera" style="flex:0 0 auto">Next camera</button>
-      <button id="nextSize" style="flex:0 0 auto">Picture size</button>
-    </div>
+    <h2>Camera &amp; motion</h2>
     <div class="row" data-slider="cameraFovDeg" data-min="40" data-max="130" data-step="1" data-unit="°" data-auto="1">
       <label>Camera field of view</label></div>
     <div class="row" data-slider="zoom" data-min="0.5" data-max="2.5" data-step="0.05" data-unit="×" data-digits="2">
@@ -133,11 +160,11 @@
       <button data-toggle="invertRoll" data-on="Tilt" data-off="Tilt"></button>
       <button data-toggle="showReadout" data-on="Numbers" data-off="Numbers"></button>
     </div>
-    <p class="hint">If the picture is a small window, press Next camera until it is wide. Delay correction: choose the Healthy preset, shake your head gently, and pick the value where the world swims least. If the world follows your head instead of sliding against it, reverse that direction.</p>
+    <p class="hint">Delay correction: choose the Healthy preset, shake your head gently, and pick the value where the world swims least. If the world follows your head instead of sliding against it, reverse that direction.</p>
   </section>
-</div>
 
-<div id="rotate" hidden>Turn the phone sideways</div>
+  <p id="ready">When you are ready, turn the phone sideways and put it in the viewer. Turn it upright again to come back to these settings.<span id="lockHint" hidden><br><b>Turned it and nothing happened?</b> Portrait Orientation Lock is on: swipe down from the top-right corner of the screen and tap the padlock.</span></p>
+</div>
 
 <script type="module" src="app.js"></script>
 </body>

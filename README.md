@@ -11,13 +11,24 @@ the screen.
 
 ## Using it on an iPhone
 
-1. Open the page's link in **Safari**.
-2. Turn the phone sideways.
-3. Press **START**, and choose **Allow** for both motion and camera.
-4. Put the phone in the headset.
+1. Open the page's link in **Safari**, holding the phone **upright**. You get the
+   settings as one scrolling list, with a small live picture above them.
+2. Press **Turn on camera and motion**, and choose **Allow** for both.
+3. Set things up. The picture at the top shows each change as you make it, including
+   *Next camera* and *Picture size*.
+4. **Turn the phone sideways.** The settings disappear and the two-image headset view
+   takes over. Put the phone in the headset.
+5. **Turn it upright again** whenever you want the settings back.
 
-- **Tap** the screen: simulation on / off, to compare with normal vision.
-- **Double-tap**: back to settings.
+In the headset view, **tap** the screen to switch the simulation on and off, to
+compare with normal vision.
+
+If turning the phone does nothing, Portrait Orientation Lock is on: swipe down from the
+top-right corner of the screen and tap the padlock. The page tells you when it sees
+this.
+
+On a computer the settings are a panel over the picture: START closes it, and a
+double-click brings it back.
 
 **To hide Safari's address bar**, add the page to the Home Screen: tap Share (it may
 be under the ••• button), choose **Add to Home Screen**, then open **Oscillopsia** from
@@ -44,7 +55,7 @@ clear. "Demo walking" moves the picture by itself for showing on a phone in the 
 **Camera & motion.**
 
 - *Next camera*: the page picks the ultra-wide rear camera when it can tell which one
-  that is. If the picture is a small window, press this until it is wide.
+  that is. If the picture looks zoomed in, press this until it is wide.
 - *Picture size*: steps through camera picture sizes. Squarer ones can see further up
   and down; if one makes the view narrower instead, step on.
 - *Camera delay correction*: the camera picture is always slightly late, which makes
@@ -69,8 +80,8 @@ back if you change them.
   phone in place, mark where the camera cluster sits and cut a generous opening
   there, about 3 cm square, so the ultra-wide lens does not see cardboard edges.
 - **Take the phone out of its case** and centre it on the viewer's middle line.
-- **The viewer's button is a tap.** One press switches the simulation on and off; two
-  quick presses open the settings.
+- **The viewer's button is a tap.** One press switches the simulation on and off.
+  For the settings, take the phone out and hold it upright.
 - Cardboard has no head strap. Hold it to your face, or add an elastic strap if you
   want both hands free.
 
