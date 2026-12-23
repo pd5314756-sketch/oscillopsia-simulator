@@ -39,6 +39,10 @@ Settings are remembered on that phone.
 
 ## Settings
 
+Tap the name of any setting (each has a small **?** beside it) for a short pop-up
+explaining what it does. The preset in use is highlighted; none is highlighted when the
+"Balance reflex remaining" slider sits between two of them.
+
 **Simulation.** Presets from Healthy to Severe, then sliders for how much balance
 reflex remains, how long the blur is, how far the image drifts before it jumps back,
 how much it bounces with each step, and which movements count as slow enough to stay
@@ -73,8 +77,8 @@ the iPhone's ultra-wide camera sees about 105 degrees across and headset lenses 
 ## With a Google Cardboard viewer
 
 The headset settings start out set for Google Cardboard (the 2015 design with the
-button on top). The "Set for Google Cardboard" button on the Headset fit tab puts them
-back if you change them.
+button on top). The "Use its settings" button beside "Google Cardboard viewer", under Headset fit,
+puts them back if you change them.
 
 - **Cut a camera hole.** The front flap covers the phone's rear camera. With the
   phone in place, mark where the camera cluster sits and cut a generous opening
@@ -132,6 +136,7 @@ at real risk of falling with it on.
 - `index.html`: the page and settings panel
 - `app.js`: camera, motion sensors and drawing
 - `model.js`: the eye-movement model
+- `help.js`: the pop-up explanations for each setting
 - `unity/`: an earlier Unity version of the same app, for building a native iPhone app
   on a Mac
 

@@ -5,6 +5,7 @@
 import {
   OscillopsiaModel, SensorFrame, demoMotion, samplingRotation, computeGeometry, defaultParams,
 } from './model.js';
+import { HELP } from './help.js';
 
 const SETTINGS_KEY = 'oscillopsia.settings.v1';
 const ULTRA_WIDE_FOV_DEG = 104;
@@ -668,6 +669,7 @@ function applyLayout() {
   panel.hidden = layout === 'viewer';
 
   if (layout === 'viewer') {
+    closeHelp();
     state.lastTapMs = -1e9;
     saveSettings();
     if (state.started) {
@@ -714,7 +716,7 @@ function updateOverlays(nowMs) {
 
   $('enableBox').hidden = !isPhone || state.started;
   $('screenInfo').textContent = isPhone
-    ? `Screen taken as ${((Math.max(window.innerWidth, window.innerHeight) * screenMetrics().widthMm) / canvas.clientWidth).toFixed(0)} mm long.`
+    ? `Lens settings assume the screen is ${((Math.max(window.innerWidth, window.innerHeight) * screenMetrics().widthMm) / canvas.clientWidth).toFixed(0)} mm long.`
     : '';
   $('cameraInfo').textContent = state.cameraReady && state.track
     ? `${state.track.label || 'Camera'} · ${video.videoWidth}×${video.videoHeight} · ${state.cameraFps.toFixed(0)} fps. `
@@ -798,8 +800,49 @@ function refreshControls() {
   refreshers.forEach((refresh) => refresh());
 }
 
+// Turns the name of a setting into something to tap for a short explanation.
+function buildHelp(label) {
+  const key = label.dataset.help;
+  if (!HELP[key]) return;
+  const title = label.textContent.trim();
+  const link = document.createElement('button');
+  link.type = 'button';
+  link.className = 'helpLink';
+  link.setAttribute('aria-label', title + ': what does this do?');
+  const mark = document.createElement('span');
+  mark.className = 'q';
+  mark.textContent = '?';
+  link.append(title, mark);
+  label.replaceChildren(link);
+  link.addEventListener('click', () => openHelp(title, HELP[key], link));
+}
+
+let helpOpener = null;
+
+function openHelp(title, text, opener) {
+  helpOpener = opener;
+  $('helpTitle').textContent = title;
+  $('helpText').replaceChildren(...text.split(/\n\s*\n/).map((paragraph) => {
+    const p = document.createElement('p');
+    p.textContent = paragraph.trim();
+    return p;
+  }));
+  $('help').hidden = false;
+  $('helpCard').scrollTop = 0;
+  $('helpClose').focus({ preventScroll: true });
+}
+
+function closeHelp() {
+  if ($('help').hidden) return;
+  $('help').hidden = true;
+  if (helpOpener && state.layout !== 'viewer') helpOpener.focus({ preventScroll: true });
+  helpOpener = null;
+}
+
 function buildSlider(row) {
   const path = row.dataset.slider;
+  const label = row.querySelector('label');
+  label.dataset.help = path;
   const min = Number(row.dataset.min), max = Number(row.dataset.max), step = Number(row.dataset.step);
   const scale = Number(row.dataset.scale || 1);
   const digits = Number(row.dataset.digits || 0);
@@ -814,6 +857,7 @@ function buildSlider(row) {
   range.min = min;
   range.max = max;
   range.step = step;
+  range.setAttribute('aria-label', label.textContent.trim());
   const plus = document.createElement('button');
   plus.className = 'step';
   plus.textContent = '+';
@@ -832,7 +876,7 @@ function buildSlider(row) {
   };
   const set = (value) => {
     setPath(path, clamp(value, min, max) / scale);
-    refresh();
+    refreshControls();    // all of them: a preset button may no longer be the one in use
     saveSettings();
   };
   range.addEventListener('input', () => set(Number(range.value)));
@@ -858,6 +902,7 @@ function buildToggle(button) {
   const refresh = () => {
     const on = !!getPath(path);
     button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', on);
     button.textContent = on ? button.dataset.on : button.dataset.off;
   };
   button.addEventListener('click', () => {
@@ -871,14 +916,30 @@ function buildToggle(button) {
 function setUpControls() {
   document.querySelectorAll('[data-slider]').forEach(buildSlider);
   document.querySelectorAll('[data-toggle]').forEach(buildToggle);
+  document.querySelectorAll('[data-help]').forEach(buildHelp);
 
+  // The preset in use is highlighted; none is when the slider sits between them.
   document.querySelectorAll('[data-preset]').forEach((button) => {
+    const gain = Number(button.dataset.preset);
     button.addEventListener('click', () => {
-      settings.sim.vorGain = Number(button.dataset.preset);
+      settings.sim.vorGain = gain;
       settings.effectOn = true;
       refreshControls();
       saveSettings();
     });
+    refreshers.push(() => {
+      const chosen = Math.abs(settings.sim.vorGain - gain) < 0.001;
+      button.classList.toggle('on', chosen);
+      button.setAttribute('aria-pressed', chosen);
+    });
+  });
+
+  $('helpClose').addEventListener('click', closeHelp);
+  $('help').addEventListener('click', (event) => {
+    if (event.target === $('help')) closeHelp();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeHelp();
   });
 
   const tabButtons = document.querySelectorAll('[data-tab]');
