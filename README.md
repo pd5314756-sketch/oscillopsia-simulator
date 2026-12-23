@@ -57,7 +57,22 @@ Natural vision is roughly 200 degrees wide. A phone in a headset reaches about 1
 the iPhone's ultra-wide camera sees about 105 degrees across and headset lenses show
 100 to 110. It is like looking through ski goggles. The page uses all of it.
 
-## Choosing a headset
+## With a Google Cardboard viewer
+
+The headset settings start out set for Google Cardboard (the 2015 design with the
+button on top). The "Set for Google Cardboard" button on the Headset fit tab puts them
+back if you change them.
+
+- **Cut a camera hole.** The front flap covers the phone's rear camera. With the
+  phone in place, mark where the camera cluster sits and cut a generous opening
+  there, about 3 cm square, so the ultra-wide lens does not see cardboard edges.
+- **Take the phone out of its case** and centre it on the viewer's middle line.
+- **The viewer's button is a tap.** One press switches the simulation on and off; two
+  quick presses open the settings.
+- Cardboard has no head strap. Hold it to your face, or add an elastic strap if you
+  want both hands free.
+
+## Other headsets
 
 - **An open front or removable front cover**, so the rear camera (in the corner of the
   phone) can see out.

@@ -18,6 +18,10 @@ const PICTURE_SIZES = [
   { w: 1280, h: 720 }, { w: 1920, h: 1080 }, { w: 1920, h: 1440 }, { w: 1440, h: 1080 }, { w: 640, h: 480 },
 ];
 
+// Google Cardboard (2015 design): lenses 64 mm apart and 39 mm from the screen.
+// Distortion 1 is that viewer's own lens profile (see model.js).
+const CARDBOARD = { lensSeparationMm: 64, lensFocalMm: 39, distortion: 1 };
+
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 const video = $('camera');
@@ -31,12 +35,12 @@ function defaultSettings() {
     sim: defaultParams(),
     effectOn: true,
     demoMotion: false,
-    // Headset fit.
+    // Headset fit. These start out set for a Google Cardboard viewer.
     splitScreen: true,
-    lensSeparationMm: 62,
-    lensFocalMm: 40,
+    lensSeparationMm: CARDBOARD.lensSeparationMm,
+    lensFocalMm: CARDBOARD.lensFocalMm,
     verticalOffsetMm: 0,
-    distortion: 0.6,
+    distortion: CARDBOARD.distortion,
     // Camera.
     cameraLabel: '',
     cameraFovDeg: 0,        // 0 = choose from the camera type
@@ -809,6 +813,11 @@ function setUpControls() {
     });
   });
 
+  $('cardboard').addEventListener('click', () => {
+    Object.assign(settings, CARDBOARD, { splitScreen: true, verticalOffsetMm: 0 });
+    refreshControls();
+    saveSettings();
+  });
   $('start').addEventListener('click', closePanel);
   $('nextCamera').addEventListener('click', nextCamera);
   $('nextSize').addEventListener('click', nextPictureSize);
