@@ -42,6 +42,8 @@
   .hint { color: #c9c9c9; font-size: 13px; margin: 6px 0 4px; }
   #problem { color: #ffd0a0; font-size: 14px; margin: 4px 0 0; }
   #problem:empty { display: none; }
+  #installTip { color: #141414; background: var(--accent); border-radius: 8px; font-size: 13px; margin: 6px 0 0; padding: 5px 10px; }
+  #installTip[hidden] { display: none; }
 
   .hud { position: fixed; top: 50%; transform: translate(-50%, -50%); width: 36%; padding: 8px 10px;
     background: rgba(0, 0, 0, 0.55); border-radius: 8px; text-align: center; font-size: 12px;
@@ -68,6 +70,7 @@
     <button id="start">START</button>
   </header>
   <p id="problem"></p>
+  <p id="installTip" hidden>To hide Safari’s address bar: tap Share (it may be under •••), choose <b>Add to Home Screen</b>, then open <b>Oscillopsia</b> from your Home Screen.</p>
 
   <section class="tab" id="tab-sim">
     <div class="row">

@@ -667,10 +667,27 @@ function updateOverlays(nowMs) {
 function openPanel() {
   state.panelOpen = true;
   panel.hidden = false;
+  // The tap that opened the panel must not also press whatever appears under the finger.
+  panel.style.pointerEvents = 'none';
+  setTimeout(() => { panel.style.pointerEvents = ''; }, 350);
   refreshControls();
 }
 
+// Where the browser allows a page to take over the whole screen, do so. Safari on the
+// iPhone does not; there the way to lose the address bar is to add the page to the
+// Home Screen, which setUpControls() points out.
+function goFullScreen() {
+  const page = document.documentElement;
+  const request = page.requestFullscreen || page.webkitRequestFullscreen;
+  if (!request || document.fullscreenElement || document.webkitFullscreenElement) return;
+  try {
+    const result = request.call(page);
+    if (result && result.catch) result.catch(() => {});
+  } catch (e) { /* refused: carry on with the bars showing */ }
+}
+
 async function closePanel() {
+  goFullScreen();     // must happen straight after the tap, before anything is awaited
   state.panelOpen = false;
   panel.hidden = true;
   state.lastTapMs = -1e9;
@@ -821,7 +838,7 @@ function setUpControls() {
   $('start').addEventListener('click', closePanel);
   $('nextCamera').addEventListener('click', nextCamera);
   $('nextSize').addEventListener('click', nextPictureSize);
-  canvas.addEventListener('pointerup', onTap);
+  canvas.addEventListener('click', onTap);
 
   // Coming back from the home screen: the camera and the screen lock need restarting.
   document.addEventListener('visibilitychange', async () => {
@@ -835,6 +852,10 @@ function setUpControls() {
     if (!state.track || state.track.readyState !== 'live') await openBestCamera();
     else video.play().catch(() => {});
   });
+
+  // In Safari on an iPhone (rather than opened from the Home Screen) the address bar
+  // cannot be hidden by the page, so say how to get rid of it.
+  $('installTip').hidden = navigator.standalone !== false;
 
   refreshControls();
 }

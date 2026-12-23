@@ -19,8 +19,10 @@ the screen.
 - **Tap** the screen: simulation on / off, to compare with normal vision.
 - **Double-tap**: back to settings.
 
-For a full-screen view without Safari's bars, use **Share > Add to Home Screen** and
-open it from the new icon.
+**To hide Safari's address bar**, add the page to the Home Screen: tap Share (it may
+be under the ••• button), choose **Add to Home Screen**, then open **Oscillopsia** from
+the new icon. Opened that way it fills the whole screen. Safari on the iPhone does not
+let a page hide the bar by itself; the page says this until you have done it.
 
 Settings are remembered on that phone.
 
