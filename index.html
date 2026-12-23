@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Oscillopsia simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Oscillopsia">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root { color-scheme: dark; --accent: #ffb454; --panel: rgba(12, 14, 18, 0.82); --line: rgba(255, 255, 255, 0.16); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: #f2f2f2; overflow: hidden;
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; touch-action: none; overscroll-behavior: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+  #panel { position: fixed; inset: 0; background: var(--panel); display: flex; flex-direction: column;
+    padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); }
+  #panel[hidden], .tab[hidden], #rotate[hidden], .hud[hidden] { display: none; }
+  header { display: flex; align-items: center; gap: 8px; flex: none; }
+  h1 { font-size: 16px; margin: 0 6px 0 0; white-space: nowrap; }
+  .tabs { display: flex; gap: 6px; flex: 1; }
+  button { font: inherit; color: inherit; background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line);
+    border-radius: 9px; padding: 0 12px; min-height: 40px; touch-action: manipulation; }
+  button.on { background: rgba(255, 180, 84, 0.25); border-color: var(--accent); }
+  .tabs button { flex: 1; }
+  #start { background: var(--accent); color: #141414; border-color: var(--accent); font-weight: 700; min-width: 110px; }
+  .tab { flex: 1; overflow-y: auto; touch-action: pan-y; padding-top: 6px; -webkit-overflow-scrolling: touch; }
+  .row { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  .row > label { flex: 0 0 34%; }
+  .row > output { flex: 0 0 76px; text-align: right; font-variant-numeric: tabular-nums; }
+  .row > .step { flex: 0 0 44px; padding: 0; font-size: 20px; }
+  .row > button { flex: 1; }
+  .row > .grow { flex: 1; }
+  input[type=range] { flex: 1; min-width: 0; height: 40px; margin: 0; accent-color: var(--accent); touch-action: none; }
+  .hint { color: #c9c9c9; font-size: 13px; margin: 6px 0 4px; }
+  #problem { color: #ffd0a0; font-size: 14px; margin: 4px 0 0; }
+  #problem:empty { display: none; }
+
+  .hud { position: fixed; top: 50%; transform: translate(-50%, -50%); width: 36%; padding: 8px 10px;
+    background: rgba(0, 0, 0, 0.55); border-radius: 8px; text-align: center; font-size: 12px;
+    white-space: pre-line; pointer-events: none; }
+  #rotate { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; font-size: 18px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<video id="camera" playsinline muted autoplay></video>
+
+<div class="hud" id="hudLeft" hidden></div>
+<div class="hud" id="hudRight" hidden></div>
+
+<div id="panel">
+  <header>
+    <h1>Oscillopsia simulator</h1>
+    <div class="tabs">
+      <button data-tab="sim" class="on">Simulation</button>
+      <button data-tab="fit">Headset fit</button>
+      <button data-tab="cam">Camera &amp; motion</button>
+    </div>
+    <button id="start">START</button>
+  </header>
+  <p id="problem"></p>
+
+  <section class="tab" id="tab-sim">
+    <div class="row">
+      <label>Preset</label>
+      <button data-preset="1">Healthy</button>
+      <button data-preset="0.6">Mild</button>
+      <button data-preset="0.35">Moderate</button>
+      <button data-preset="0.1">Severe</button>
+    </div>
+    <div class="row" data-slider="sim.vorGain" data-min="0" data-max="100" data-step="5" data-scale="100" data-unit=" %">
+      <label>Balance reflex remaining</label></div>
+    <div class="row" data-slider="sim.blurPersistenceSec" data-min="0" data-max="100" data-step="5" data-scale="1000" data-unit=" ms">
+      <label>Blur when moving</label></div>
+    <div class="row" data-slider="sim.saccadeThresholdDeg" data-min="0.5" data-max="8" data-step="0.5" data-unit="°" data-digits="1">
+      <label>Jump back after drifting</label></div>
+    <div class="row" data-slider="sim.stepBounce" data-min="0" data-max="3" data-step="0.25" data-unit="×" data-digits="2">
+      <label>Bounce with each step</label></div>
+    <div class="row" data-slider="sim.pursuitCutoffHz" data-min="0.2" data-max="3" data-step="0.1" data-unit=" Hz" data-digits="1">
+      <label>Steady for movements slower than</label></div>
+    <div class="row">
+      <button data-toggle="effectOn" data-on="Simulation: ON" data-off="Simulation: OFF"></button>
+      <button data-toggle="sim.saccades" data-on="Jumps: ON" data-off="Jumps: OFF"></button>
+      <button data-toggle="demoMotion" data-on="Demo walking: ON" data-off="Demo walking: OFF"></button>
+    </div>
+    <p class="hint">Tune these until the picture matches what you see. “Demo walking” moves the picture by itself, for showing on a phone held in the hand.</p>
+  </section>
+
+  <section class="tab" id="tab-fit" hidden>
+    <div class="row">
+      <button data-toggle="splitScreen" data-on="Two images, for a headset" data-off="One image, no headset"></button>
+    </div>
+    <div class="row" data-slider="lensSeparationMm" data-min="50" data-max="75" data-step="0.5" data-unit=" mm" data-digits="1">
+      <label>Distance between lens centres</label></div>
+    <div class="row" data-slider="lensFocalMm" data-min="25" data-max="60" data-step="1" data-unit=" mm">
+      <label>Lens strength (world size)</label></div>
+    <div class="row" data-slider="distortion" data-min="0" data-max="1.5" data-step="0.05" data-digits="2">
+      <label>Straighten curved edges</label></div>
+    <div class="row" data-slider="verticalOffsetMm" data-min="-10" data-max="10" data-step="0.5" data-unit=" mm" data-digits="1">
+      <label>Move picture up / down</label></div>
+    <p class="hint"><span id="screenInfo"></span> Seeing double: change the distance between lens centres. World looks too big: lower the lens strength number; too small: raise it. Door frames bend inward at the edges: raise the straightening; bulge outward: lower it.</p>
+  </section>
+
+  <section class="tab" id="tab-cam" hidden>
+    <div class="row">
+      <span class="grow" id="cameraInfo">Camera starts when you press START</span>
+      <button id="nextCamera" style="flex:0 0 auto">Next camera</button>
+      <button id="nextSize" style="flex:0 0 auto">Picture size</button>
+    </div>
+    <div class="row" data-slider="cameraFovDeg" data-min="40" data-max="130" data-step="1" data-unit="°" data-auto="1">
+      <label>Camera field of view</label></div>
+    <div class="row" data-slider="zoom" data-min="0.5" data-max="2.5" data-step="0.05" data-unit="×" data-digits="2">
+      <label>Zoom (1 = life size, less = wider)</label></div>
+    <div class="row" data-slider="latencyMs" data-min="0" data-max="200" data-step="5" data-unit=" ms">
+      <label>Camera delay correction</label></div>
+    <div class="row">
+      <label>Reverse direction</label>
+      <button data-toggle="invertYaw" data-on="Left / right" data-off="Left / right"></button>
+      <button data-toggle="invertPitch" data-on="Up / down" data-off="Up / down"></button>
+      <button data-toggle="invertRoll" data-on="Tilt" data-off="Tilt"></button>
+      <button data-toggle="showReadout" data-on="Numbers" data-off="Numbers"></button>
+    </div>
+    <p class="hint">If the picture is a small window, press Next camera until it is wide. Delay correction: choose the Healthy preset, shake your head gently, and pick the value where the world swims least. If the world follows your head instead of sliding against it, reverse that direction.</p>
+  </section>
+</div>
+
+<div id="rotate" hidden>Turn the phone sideways</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
